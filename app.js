@@ -186,7 +186,8 @@ function sanitizeState(input) {
   s.withdrawal = num(s.withdrawal, 0, FIELDS.withdrawal.max, DEFAULTS.withdrawal);
   s.withdrawalPercent = num(s.withdrawalPercent, 0, FIELDS.withdrawalPercent.max, DEFAULTS.withdrawalPercent);
   PERIOD_LISTS.forEach((key) => {
-    if (typeof s[key] !== "string" || !parsePeriodList(s[key]).ok) s[key] = "";
+    // A list with no periods in it (e.g. ",,") means every period: store it as "".
+    if (typeof s[key] !== "string" || !parsePeriodList(s[key]).ranges) s[key] = "";
   });
   // hasOwn guards against values like "constructor" or "toString" from tampered storage.
   const hasOwn = (obj, key) => typeof key === "string" && Object.prototype.hasOwnProperty.call(obj, key);
@@ -872,7 +873,7 @@ function renderChart(width) {
 }
 function bindChartEvents() {
   const svg = els.chart.querySelector("svg");
-  svg.addEventListener("pointermove", (event) => {
+  const track = (event) => {
     const rect = svg.getBoundingClientRect();
     if (!rect.width || !chartGeom) return;
     const localX = ((event.clientX - rect.left) / rect.width) * chartGeom.width;
@@ -882,8 +883,14 @@ function bindChartEvents() {
       return;
     }
     showHover(Math.round(clamp(ratio, 0, 1) * model.n));
+  };
+  svg.addEventListener("pointermove", track);
+  // A tap on a touch screen sends no pointermove, so show the point on pointerdown too.
+  svg.addEventListener("pointerdown", track);
+  // A finger lifting also "leaves": keep the tooltip on touch until a tap outside the chart.
+  svg.addEventListener("pointerleave", (event) => {
+    if (event.pointerType === "mouse") hideHover();
   });
-  svg.addEventListener("pointerleave", hideHover);
 }
 
 function showHover(index) {
@@ -1008,7 +1015,9 @@ function periodsText(key) {
 function renderPrintHeader() {
   $("#printMeta").textContent = generatedText();
   $("#printStarting").textContent = money(state.startingBalance);
-  $("#printPeriods").textContent = `${nf0.format(state.periods)} ${t(`units_${state.periodUnit}`)}`;
+  // "1 month", not "1 months".
+  const unitName = state.periods === 1 ? t(`unit_${state.periodUnit}`).toLowerCase() : t(`units_${state.periodUnit}`);
+  $("#printPeriods").textContent = `${nf0.format(state.periods)} ${unitName}`;
   $("#printGain").textContent = `${nf2.format(state.gain)}%`;
   $("#printDca").textContent = dcaActive()
     ? `${dcaText()} · ${periodsText("dcaPeriods")} · ${t(state.dcaTiming === "begin" ? "beginningOfPeriod" : "endOfPeriod")}`
@@ -1171,7 +1180,8 @@ function bindInputs() {
       // A trailing "-", "/" or "," is a list still being typed: wait instead of flagging it.
       const typing = /[-/,]\s*$/.test(text);
       setFieldError(key, result.ok || typing ? "" : result.message);
-      if (result.ok) update({ [key]: text.trim() }, key);
+      // A list with no periods in it (e.g. ",,") means every period: store it as "".
+      if (result.ok) update({ [key]: result.ranges ? text.trim() : "" }, key);
       else if (overflowField === key) overflowField = null;
     });
     inputs[key].addEventListener("blur", () => {
@@ -1327,7 +1337,7 @@ function update(patch, field) {
     const text = inputs[pending].value;
     // Period lists are text; every other pending field is a number from FIELDS.
     const result = PERIOD_LISTS.includes(pending)
-      ? { ...parsePeriodList(text), value: text.trim() }
+      ? (({ ok, ranges }) => ({ ok, value: ranges ? text.trim() : "" }))(parsePeriodList(text))
       : parseField(text, FIELDS[pending]);
     if (result.ok && update({ [pending]: result.value }, pending)) setFieldError(pending, "");
   }
@@ -1385,6 +1395,10 @@ function init() {
 
   els.chart = $("#chart");
   els.tbody = $("#scheduleBody");
+  // Touch screens: a tap outside the chart hides its tooltip.
+  document.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" && hoverIndex !== null && !els.chart.contains(event.target)) hideHover();
+  });
   new ResizeObserver((entries) => {
     if (!printing) renderChart(entries[0].contentRect.width);
   }).observe(els.chart);

@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <title>Compound Profit Calculator</title>
   <meta name="description" content="Project compounded balance growth with a fixed gain per period and recurring DCA contributions. Export to Excel or save as PDF.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%232563eb'/%3E%3Cpath d='M11 31l9-9 6 6 11-12' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M28 16h9v9' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
   <script>
     // Apply the saved theme before first paint to avoid a light/dark flash.
     (function () {
@@ -31,18 +31,11 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
-          <polyline points="16 7 22 7 22 13"/>
-        </svg>
-      </span>
-      <div class="brand-text">
-        <h1 data-i18n="appTitle">Compound Profit Calculator</h1>
-        <p data-i18n="tagline">Project compounded growth with a fixed gain and recurring DCA.</p>
-      </div>
-    </div>
+    <!-- Logo only; the title stays for screen readers. -->
+    <h1 class="brand">
+      <img class="brand-logo" src="logo.png" alt="" width="417" height="192">
+      <span class="sr-only" data-i18n="appTitle">Compound Profit Calculator</span>
+    </h1>
     <div class="topbar-actions">
     <select id="language" class="select select-lang" aria-label="Language" data-i18n-aria="language" data-i18n-title="language" title="Language">
       <option value="en" lang="en">EN · English</option>
@@ -103,7 +96,7 @@
         <div class="field">
           <label for="gain" data-i18n="gain">Gain per period</label>
           <div class="control has-suffix">
-            <input id="gain" data-field="gain" type="text" inputmode="decimal" spellcheck="false" aria-describedby="hint-gain">
+            <input id="gain" data-field="gain" type="text" spellcheck="false" aria-describedby="hint-gain">
             <span class="suffix" aria-hidden="true">%</span>
           </div>
           <p class="hint" id="hint-gain" data-hint="gain" data-i18n="hintGain">A negative value models a loss.</p>

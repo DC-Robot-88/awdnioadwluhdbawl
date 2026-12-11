@@ -18,7 +18,6 @@ const LANG_MONTHS = {
 const I18N = {
   en: {
     appTitle: "Compound Profit Calculator",
-    tagline: "Project compounded growth with a fixed gain and recurring DCA.",
     language: "Language",
     themeToDark: "Switch to dark theme",
     themeToLight: "Switch to light theme",
@@ -146,7 +145,6 @@ const I18N = {
 
   th: {
     appTitle: "เครื่องคำนวณกำไรทบต้น",
-    tagline: "คาดการณ์การเติบโตแบบทบต้น ด้วยกำไรคงที่และการลงทุนแบบ DCA ต่อเนื่อง",
     language: "ภาษา",
     themeToDark: "เปลี่ยนเป็นธีมมืด",
     themeToLight: "เปลี่ยนเป็นธีมสว่าง",
@@ -274,7 +272,6 @@ const I18N = {
 
   lo: {
     appTitle: "ເຄື່ອງຄິດໄລ່ກຳໄລທົບຕົ້ນ",
-    tagline: "ຄາດຄະເນການເຕີບໂຕແບບທົບຕົ້ນ ດ້ວຍກຳໄລຄົງທີ່ ແລະ ການລົງທຶນແບບ DCA ຢ່າງຕໍ່ເນື່ອງ",
     language: "ພາສາ",
     themeToDark: "ປ່ຽນເປັນທີມມືດ",
     themeToLight: "ປ່ຽນເປັນທີມແຈ້ງ",

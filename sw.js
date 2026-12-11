@@ -4,7 +4,7 @@
    Raise VERSION when files are added or removed from FILES. */
 "use strict";
 
-const VERSION = "cpfx-v1";
+const VERSION = "cpfx-v5";
 // "./" and not "index.html": some hosts redirect /index.html to /,
 // and Safari refuses a redirected response for a page load.
 const FILES = [
@@ -13,6 +13,7 @@ const FILES = [
   "i18n.js",
   "app.js",
   "manifest.webmanifest",
+  "logo.png",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
@@ -51,16 +52,14 @@ self.addEventListener("fetch", (event) => {
   // Every page load is the app's one page.
   const key = request.mode === "navigate" ? new URL("./", self.registration.scope).href : request;
 
+  // waitUntil and respondWith are both called now, while the event is dispatched:
+  // Safari rejects a waitUntil call made later.
+  const cache = caches.open(VERSION);
+  const network = cache.then((c) => refresh(c, key, request.mode === "navigate" ? key : request));
+  event.waitUntil(network.catch(() => {}));
   event.respondWith(
-    caches.open(VERSION).then((cache) =>
-      cache.match(key, { ignoreSearch: true }).then((cached) => {
-        const network = refresh(cache, key, request.mode === "navigate" ? key : request);
-        if (cached) {
-          event.waitUntil(network.catch(() => {}));
-          return cached;
-        }
-        return network;
-      }),
-    ),
+    cache
+      .then((c) => c.match(key, { ignoreSearch: true }))
+      .then((cached) => cached || network),
   );
 });
