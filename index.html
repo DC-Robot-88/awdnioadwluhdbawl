@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- PWA: install to the home screen and run offline. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#f4f6f9">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Compound">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>Compound Profit Calculator</title>
+  <meta name="description" content="Project compounded balance growth with a fixed gain per period and recurring DCA contributions. Export to Excel or save as PDF.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%232563eb'/%3E%3Cpath d='M11 31l9-9 6 6 11-12' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M28 16h9v9' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script>
+    // Apply the saved theme before first paint to avoid a light/dark flash.
+    (function () {
+      try {
+        var saved = localStorage.getItem("cpfx.theme");
+        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (err) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <style id="pageRule"></style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+          <polyline points="16 7 22 7 22 13"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h1 data-i18n="appTitle">Compound Profit Calculator</h1>
+        <p data-i18n="tagline">Project compounded growth with a fixed gain and recurring DCA.</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+    <select id="language" class="select select-lang" aria-label="Language" data-i18n-aria="language" data-i18n-title="language" title="Language">
+      <option value="en" lang="en">EN · English</option>
+      <option value="th" lang="th">TH · ไทย</option>
+      <option value="lo" lang="lo">LA · ລາວ</option>
+    </select>
+    <button type="button" class="icon-button" id="themeToggle" aria-label="Switch to dark theme" title="Toggle theme" data-i18n-title="themeToggle">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>
+      </svg>
+    </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Shown only in the printed / PDF output -->
+    <header class="print-header">
+      <h1 data-i18n="printTitle">Compound Profit Projection</h1>
+      <p class="print-meta" id="printMeta"></p>
+      <dl class="print-params">
+        <div><dt data-i18n="startingBalance">Starting balance</dt><dd id="printStarting"></dd></div>
+        <div><dt data-i18n="periods">Periods</dt><dd id="printPeriods"></dd></div>
+        <div><dt data-i18n="gain">Gain per period</dt><dd id="printGain"></dd></div>
+        <div><dt data-i18n="dca">DCA per period</dt><dd id="printDca"></dd></div>
+        <div id="printWithdrawalItem"><dt data-i18n="withdrawalShort">Withdrawal</dt><dd id="printWithdrawal"></dd></div>
+        <div><dt data-i18n="apy">Annual rate (APY)</dt><dd id="printApy"></dd></div>
+      </dl>
+    </header>
+
+    <aside class="card panel" aria-labelledby="paramsTitle">
+      <div class="panel-head">
+        <h2 id="paramsTitle" data-i18n="paramsTitle">Parameters</h2>
+        <p data-i18n="paramsNote">Results update as you type.</p>
+      </div>
+
+      <form id="paramsForm" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="startingBalance" data-i18n="startingBalance">Starting balance</label>
+          <div class="control has-affix">
+            <span class="affix affix-currency">$</span>
+            <input id="startingBalance" data-field="startingBalance" type="text" inputmode="decimal" spellcheck="false" aria-describedby="hint-startingBalance">
+          </div>
+          <p class="hint" id="hint-startingBalance" data-hint="startingBalance"></p>
+        </div>
+
+        <div class="field">
+          <label for="periods" data-i18n="periods">Periods</label>
+          <div class="control">
+            <input id="periods" data-field="periods" type="text" inputmode="numeric" spellcheck="false" aria-describedby="hint-periods">
+          </div>
+          <p class="hint" id="hint-periods" data-hint="periods">1 – 10,000</p>
+        </div>
+
+        <div class="field">
+          <label for="gain" data-i18n="gain">Gain per period</label>
+          <div class="control has-suffix">
+            <input id="gain" data-field="gain" type="text" inputmode="decimal" spellcheck="false" aria-describedby="hint-gain">
+            <span class="suffix" aria-hidden="true">%</span>
+          </div>
+          <p class="hint" id="hint-gain" data-hint="gain" data-i18n="hintGain">A negative value models a loss.</p>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="dca" id="dcaLabel" data-i18n="dca">DCA per period</label>
+            <select id="dcaMode" class="select select-mini" aria-label="DCA type" data-i18n-aria="dcaType">
+              <option value="amount" data-i18n="modeAmount">Amount</option>
+              <option value="percent" data-i18n="modePercent">% of balance</option>
+            </select>
+          </div>
+          <div class="control has-affix" id="dcaAmountControl">
+            <span class="affix affix-currency">$</span>
+            <input id="dca" data-field="dca" type="text" inputmode="decimal" spellcheck="false" aria-describedby="hint-dca">
+          </div>
+          <div class="control has-suffix" id="dcaPercentControl" hidden>
+            <input id="dcaPercent" data-field="dcaPercent" type="text" inputmode="decimal" spellcheck="false" aria-describedby="hint-dcaPercent">
+            <span class="suffix" aria-hidden="true">%</span>
+          </div>
+          <p class="hint" id="hint-dca" data-hint="dca" data-i18n="hintDca">A fixed amount added each period.</p>
+          <p class="hint" id="hint-dcaPercent" data-hint="dcaPercent" data-i18n="hintDcaPercent" hidden>A share of the balance at the start of each period.</p>
+        </div>
+
+        <div class="field">
+          <label for="dcaPeriods" data-i18n="dcaPeriods">DCA in periods</label>
+          <div class="control">
+            <input id="dcaPeriods" type="text" spellcheck="false" placeholder="Every period" data-i18n-placeholder="everyPeriodPlaceholder" aria-describedby="hint-dcaPeriods">
+          </div>
+          <p class="hint" id="hint-dcaPeriods" data-hint="dcaPeriods" data-i18n="hintPeriodList">Leave empty for every period. Example: 1-6, 12, 24-120/12 (/12 = every 12th).</p>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="withdrawal" id="withdrawalLabel" data-i18n="withdrawal">Withdrawal per period</label>
+            <select id="withdrawalMode" class="select select-mini" aria-label="Withdrawal type" data-i18n-aria="withdrawalType">
+              <option value="amount" data-i18n="modeAmount">Amount</option>
+              <option value="percent" data-i18n="modePercent">% of balance</option>
+            </select>
+          </div>
+          <div class="control has-affix" id="withdrawalAmountControl">
+            <span class="affix affix-currency">$</span>
+            <input id="withdrawal" data-field="withdrawal" type="text" inputmode="decimal" spellcheck="false" aria-describedby="hint-withdrawal">
+          </div>
+          <div class="control has-suffix" id="withdrawalPercentControl" hidden>
+            <input id="withdrawalPercent" data-field="withdrawalPercent" type="text" inputmode="decimal" spellcheck="false" aria-describedby="hint-withdrawalPercent">
+            <span class="suffix" aria-hidden="true">%</span>
+          </div>
+          <p class="hint" id="hint-withdrawal" data-hint="withdrawal" data-i18n="hintWithdrawal">A fixed amount, never more than the balance.</p>
+          <p class="hint" id="hint-withdrawalPercent" data-hint="withdrawalPercent" data-i18n="hintWithdrawalPercent" hidden>A share of the balance when the withdrawal happens.</p>
+        </div>
+
+        <div class="field">
+          <label for="withdrawalPeriods" data-i18n="withdrawalPeriods">Withdraw in periods</label>
+          <div class="control">
+            <input id="withdrawalPeriods" type="text" spellcheck="false" placeholder="Every period" data-i18n-placeholder="everyPeriodPlaceholder" aria-describedby="hint-withdrawalPeriods">
+          </div>
+          <p class="hint" id="hint-withdrawalPeriods" data-hint="withdrawalPeriods" data-i18n="hintPeriodList">Leave empty for every period. Example: 1-6, 12, 24-120/12 (/12 = every 12th).</p>
+        </div>
+
+        <fieldset class="field field-segmented">
+          <legend data-i18n="timing">Cash flow timing</legend>
+          <div class="segmented">
+            <label>
+              <input type="radio" name="dcaTiming" value="end" checked>
+              <span data-i18n="timingEnd">End of period</span>
+            </label>
+            <label>
+              <input type="radio" name="dcaTiming" value="begin">
+              <span data-i18n="timingBegin">Beginning of period</span>
+            </label>
+          </div>
+          <p class="hint" id="timingHint"></p>
+        </fieldset>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="periodUnit" data-i18n="periodUnit">Period unit</label>
+            <select id="periodUnit" class="select" data-field="periodUnit">
+              <option value="day" data-i18n="unit_day">Day</option>
+              <option value="week" data-i18n="unit_week">Week</option>
+              <option value="month" data-i18n="unit_month">Month</option>
+              <option value="year" data-i18n="unit_year">Year</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="currency" data-i18n="currency">Currency</label>
+            <select id="currency" class="select" data-field="currency">
+              <option value="USD">$ · USD</option>
+              <option value="THB">฿ · THB</option>
+              <option value="EUR">€ · EUR</option>
+              <option value="GBP">£ · GBP</option>
+              <option value="NONE" data-i18n="noSymbol">No symbol</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel-actions">
+          <button type="button" class="btn btn-ghost" id="resetBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            <span data-i18n="reset">Reset to defaults</span>
+          </button>
+        </div>
+      </form>
+
+      <p class="panel-note" data-i18n="panelNote">Runs locally in your browser. Nothing is uploaded.</p>
+    </aside>
+    <section class="results" aria-label="Results" data-i18n-aria="results">
+      <div class="stats">
+        <article class="card stat">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="finalBalance">Final balance</span>
+            <span class="stat-icon icon-accent" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+                <polyline points="16 7 22 7 22 13"/>
+              </svg>
+            </span>
+          </div>
+          <p class="stat-value" id="statFinal">–</p>
+          <p class="stat-sub" id="statFinalSub"></p>
+        </article>
+
+        <article class="card stat">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="totalInvested">Total invested</span>
+            <span class="stat-icon icon-invested" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/>
+                <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/>
+                <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>
+              </svg>
+            </span>
+          </div>
+          <p class="stat-value" id="statInvested">–</p>
+          <p class="stat-sub" id="statInvestedSub"></p>
+        </article>
+
+        <article class="card stat" id="statProfitCard">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="netProfit">Net profit</span>
+            <span class="stat-icon icon-profit" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/>
+                <path d="M12 18V6"/>
+              </svg>
+            </span>
+          </div>
+          <p class="stat-value" id="statProfit">–</p>
+          <p class="stat-sub" id="statProfitSub">Final balance minus total invested</p>
+        </article>
+
+        <article class="card stat" id="statReturnCard">
+          <div class="stat-top">
+            <span class="stat-label" data-i18n="totalReturn">Total return</span>
+            <span class="stat-icon icon-accent" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="19" x2="5" y1="5" y2="19"/>
+                <circle cx="6.5" cy="6.5" r="2.5"/>
+                <circle cx="17.5" cy="17.5" r="2.5"/>
+              </svg>
+            </span>
+          </div>
+          <p class="stat-value" id="statReturn">–</p>
+          <p class="stat-sub" data-i18n="returnSub">Net profit divided by total invested</p>
+          <p class="stat-sub" id="statApy"></p>
+        </article>
+      </div>
+
+      <article class="card chart-card" aria-labelledby="chartTitle">
+        <header class="card-head">
+          <div>
+            <h2 id="chartTitle" data-i18n="chartTitle">Growth over time</h2>
+            <p data-i18n="chartSub">Projected balance vs. total invested</p>
+          </div>
+          <ul class="legend">
+            <li><i class="swatch swatch-balance"></i><span data-i18n="balance">Balance</span></li>
+            <li><i class="swatch swatch-invested"></i><span data-i18n="totalInvested">Total invested</span></li>
+          </ul>
+        </header>
+        <div class="chart" id="chart">
+          <div class="chart-tooltip" id="chartTooltip" hidden>
+            <p class="tt-title" id="ttTitle"></p>
+            <p class="tt-row"><span data-i18n="balance">Balance</span><b id="ttBalance"></b></p>
+            <p class="tt-row"><span data-i18n="invested">Invested</span><b id="ttInvested"></b></p>
+            <p class="tt-row"><span data-i18n="netProfit">Net profit</span><b id="ttProfit"></b></p>
+          </div>
+        </div>
+      </article>
+
+      <article class="card table-card" aria-labelledby="tableTitle">
+        <header class="card-head toolbar">
+          <div>
+            <h2 id="tableTitle" data-i18n="tableTitle">Projection schedule</h2>
+            <p id="tableSubtitle"></p>
+          </div>
+          <div class="actions">
+            <label class="select-inline">
+              <span data-i18n="pdfPage">PDF page</span>
+              <select id="pdfPage" class="select" aria-label="PDF page size" data-i18n-aria="pdfPageSize">
+                <option value="a4" data-i18n="page_a4">A4 · Portrait</option>
+                <option value="a4l" data-i18n="page_a4l">A4 · Landscape</option>
+                <option value="letter" data-i18n="page_letter">Letter · Portrait</option>
+                <option value="letterl" data-i18n="page_letterl">Letter · Landscape</option>
+              </select>
+            </label>
+            <button type="button" class="btn btn-secondary" id="savePdfBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+              </svg>
+              <span data-i18n="savePdf">Save PDF</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="exportBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" x2="12" y1="15" y2="3"/>
+              </svg>
+              <span data-i18n="exportExcel">Export Excel</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="table-wrap">
+          <table class="schedule" id="schedule">
+            <thead>
+              <tr>
+                <th scope="col" class="col-left">#</th>
+                <th scope="col" class="col-left" data-i18n="colDate">Date</th>
+                <th scope="col" data-i18n="colStart">Start balance</th>
+                <th scope="col" data-i18n="colDca">DCA</th>
+                <th scope="col" class="col-wd" data-i18n="colWithdrawal">Withdrawal</th>
+                <th scope="col" data-i18n="colGain">Gain</th>
+                <th scope="col" data-i18n="colEnd">End balance</th>
+                <th scope="col" data-i18n="totalInvested">Total invested</th>
+                <th scope="col" data-i18n="netProfit">Net profit</th>
+              </tr>
+            </thead>
+            <tbody id="scheduleBody"></tbody>
+          </table>
+        </div>
+
+        <footer class="pager" id="pager" hidden>
+          <p class="pager-info" id="pagerInfo"></p>
+          <div class="pager-controls">
+            <button type="button" class="page-button" id="pagePrev" aria-label="Previous page" title="Previous page" data-i18n-aria="prevPage" data-i18n-title="prevPage">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span class="pager-status" id="pagerStatus"></span>
+            <button type="button" class="page-button" id="pageNext" aria-label="Next page" title="Next page" data-i18n-aria="nextPage" data-i18n-title="nextPage">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </footer>
+      </article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // PWA: match the status bar to the theme, and register the offline cache.
+    (function () {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      var root = document.documentElement;
+      function syncThemeColor() {
+        meta.setAttribute("content", root.dataset.theme === "dark" ? "#0c111b" : "#f4f6f9");
+      }
+      syncThemeColor();
+      new MutationObserver(syncThemeColor).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("sw.js").catch(function () { /* offline cache unavailable */ });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
